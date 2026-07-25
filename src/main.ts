@@ -1,0 +1,7 @@
+import 'chessground/assets/chessground.base.css';
+import 'chessground/assets/chessground.brown.css';
+import 'chessground/assets/chessground.cburnett.css';
+import './style.css';
+import { initApp } from './app';
+
+initApp(document.getElementById('app')!);
