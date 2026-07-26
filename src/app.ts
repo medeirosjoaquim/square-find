@@ -48,7 +48,18 @@ export function initApp(root: HTMLElement): void {
   let trainer: OpeningsTrainer | null = null;
   let openingsApi: Api | null = null;
   let openingsColor: Color = 'white';
+  let openingsDrill = 0; // 0 = off, otherwise consecutive correct reps per move
   let srData = loadSr();
+
+  /* ---------------- Zen mode ---------------- */
+
+  function setZen(on: boolean): void {
+    document.body.classList.toggle('zen-mode', on);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setZen(false);
+  });
 
   function navTabs(): HTMLElement {
     const nav = el('nav', 'app-nav');
@@ -96,11 +107,13 @@ export function initApp(root: HTMLElement): void {
     });
 
     const main = el('div', 'main-area');
+    const boardHost = el('div', 'board-host');
     const previewWrap = el('div', previewClassNames(lastSettings));
     const previewBoard = el('div', 'board');
     previewWrap.appendChild(previewBoard);
-    main.appendChild(previewWrap);
-    main.appendChild(el('p', 'preview-caption', 'Live preview'));
+    boardHost.appendChild(previewWrap);
+    main.appendChild(boardHost);
+    main.appendChild(el('p', 'preview-caption', 'Live preview — pick any settings and start'));
 
     layout.appendChild(sidebar);
     layout.appendChild(main);
@@ -151,7 +164,7 @@ export function initApp(root: HTMLElement): void {
     });
     const main = el('div', 'main-area game-area');
     main.appendChild(refs.root);
-    const layout = el('div', 'layout in-game');
+    const layout = el('div', 'layout in-game coords-game');
     layout.appendChild(sidebar);
     layout.appendChild(main);
     show(layout);
@@ -162,6 +175,7 @@ export function initApp(root: HTMLElement): void {
 
     refs.flipBtn.addEventListener('click', () => game?.flip());
     refs.endBtn.addEventListener('click', () => game?.end());
+    refs.zenBtn.addEventListener('click', () => setZen(true));
 
     game = new Game(
       boardApi,
@@ -177,6 +191,7 @@ export function initApp(root: HTMLElement): void {
 
     function applyLiveSettings(s: GameSettings): void {
       lastSettings = { ...s };
+      refs.root.classList.toggle('target-center', s.targetPosition === 'center');
       refs.boardWrap.className = `board-wrap size-${s.boardSize} ${appearanceClassNames(s)}`;
       // chessground only rebuilds the coords DOM at creation, so toggling
       // inside/outside requires recreating the board
@@ -192,6 +207,7 @@ export function initApp(root: HTMLElement): void {
 
   function updateStats(refs: GameScreenRefs, state: Readonly<GameState>): void {
     refs.target.textContent = state.targetSquare ?? '—';
+    refs.targetOverlay.textContent = state.targetSquare ?? '';
     refs.score.textContent = String(state.score);
     refs.streak.textContent = String(state.streak);
     refs.timer.textContent =
@@ -232,7 +248,7 @@ export function initApp(root: HTMLElement): void {
     previewApi?.destroy();
     previewApi = null;
 
-    const layout = el('div', 'layout in-game');
+    const layout = el('div', 'layout in-game openings-game');
     const main = el('div', 'main-area game-area');
     main.appendChild(el('p', 'subtitle', 'Loading openings…'));
     layout.appendChild(main);
@@ -254,7 +270,15 @@ export function initApp(root: HTMLElement): void {
       initialColor: openingsColor,
       onStartLine: (line, color) => {
         openingsColor = color;
-        trainer?.startLine(line, color);
+        trainer?.startLine(line, color, openingsDrill);
+      },
+      initialDrill: openingsDrill,
+      onDrillChange: (reps) => {
+        openingsDrill = reps;
+        // restart the active line so the new drill setting applies immediately
+        if (trainer?.currentLine) {
+          trainer.startLine(trainer.currentLine, openingsColor, openingsDrill);
+        }
       },
     });
 
@@ -266,6 +290,7 @@ export function initApp(root: HTMLElement): void {
       trainer?.handleUserMove(orig, dest),
     );
     trainer.attach(openingsApi);
+    refs.zenBtn.addEventListener('click', () => setZen(true));
     // exposed for e2e tests / debugging
     (window as unknown as { __trainer: OpeningsTrainer }).__trainer = trainer;
     renderOpeningsStatus(refs, { type: 'idle' }, null);

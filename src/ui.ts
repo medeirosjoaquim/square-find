@@ -8,6 +8,7 @@ import type {
   GameSettings,
   Mode,
   OrientationSetting,
+  TargetPosition,
   TimerSetting,
 } from './types';
 
@@ -118,6 +119,15 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
     d.timer,
     changed,
   );
+  const targetPos = optionRow<TargetPosition>(
+    'Target',
+    [
+      { id: 'header', label: 'Header' },
+      { id: 'center', label: 'Center of board' },
+    ],
+    d.targetPosition,
+    changed,
+  );
   const orientation = optionRow<OrientationSetting>(
     'Orientation',
     [
@@ -188,6 +198,7 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
       learn: learn.get() === 'on',
       spacedRepetition: sr.get() === 'on',
       timer: timer.get(),
+      targetPosition: targetPos.get(),
       orientation: orientation.get(),
       boardSize: size.get(),
       theme: theme.get(),
@@ -197,7 +208,7 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
     };
   }
 
-  sidebar.appendChild(section('Game', [board.row, learn.row, sr.row, timer.row]));
+  sidebar.appendChild(section('Game', [board.row, learn.row, sr.row, timer.row, targetPos.row]));
   sidebar.appendChild(section('Board', [orientation.row, size.row, theme.row]));
   sidebar.appendChild(section('Coordinates', [coordPos.row, coordColor.row, coordSize.row]));
 
@@ -212,6 +223,7 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
 export interface GameScreenRefs {
   root: HTMLElement;
   target: HTMLElement;
+  targetOverlay: HTMLElement;
   score: HTMLElement;
   streak: HTMLElement;
   timer: HTMLElement;
@@ -221,39 +233,54 @@ export interface GameScreenRefs {
   feedback: HTMLElement;
   flipBtn: HTMLButtonElement;
   endBtn: HTMLButtonElement;
+  zenBtn: HTMLButtonElement;
 }
 
 export function renderGameScreen(settings: GameSettings): GameScreenRefs {
-  const root = el('div', 'screen game-screen');
+  const root = el(
+    'div',
+    `screen game-screen${settings.targetPosition === 'center' ? ' target-center' : ''}`,
+  );
 
-  const header = el('div', 'game-header');
-  header.appendChild(el('span', 'find-label', 'Find:'));
+  // Single compact HUD bar: "Find: <square>" on the left, live stats on the right.
+  const bar = el('div', 'game-bar');
+  const find = el('div', 'game-find');
+  find.appendChild(el('span', 'find-label', 'Find'));
   const target = el('span', 'target-square', '—');
-  header.appendChild(target);
-  root.appendChild(header);
+  find.appendChild(target);
+  bar.appendChild(find);
 
   const stats = el('div', 'stats-bar');
   const score = statItem(stats, 'Score');
   const streak = statItem(stats, 'Streak');
   const timer = statItem(stats, 'Time');
   const accuracy = statItem(stats, 'Accuracy');
-  root.appendChild(stats);
+  bar.appendChild(stats);
+  root.appendChild(bar);
 
+  const boardHost = el('div', 'board-host');
   const boardWrap = el(
     'div',
     `board-wrap size-${settings.boardSize} ${appearanceClassNames(settings)}`,
   );
   const boardContainer = el('div', 'board');
   boardWrap.appendChild(boardContainer);
-  root.appendChild(boardWrap);
+  const targetOverlay = el('div', 'target-overlay', '—');
+  boardWrap.appendChild(targetOverlay);
+  boardHost.appendChild(boardWrap);
+  root.appendChild(boardHost);
 
   const controls = el('div', 'game-controls');
   const flipBtn = el('button', 'secondary-btn', '⇄ Flip board');
   flipBtn.type = 'button';
   const endBtn = el('button', 'secondary-btn', 'End game');
   endBtn.type = 'button';
+  const zenBtn = el('button', 'secondary-btn', '⛶ Zen');
+  zenBtn.type = 'button';
+  zenBtn.title = 'Fullscreen board (Esc to exit)';
   controls.appendChild(flipBtn);
   controls.appendChild(endBtn);
+  controls.appendChild(zenBtn);
   root.appendChild(controls);
 
   const feedback = el('div', 'feedback-overlay');
@@ -262,6 +289,7 @@ export function renderGameScreen(settings: GameSettings): GameScreenRefs {
   return {
     root,
     target,
+    targetOverlay,
     score,
     streak,
     timer,
@@ -271,6 +299,7 @@ export function renderGameScreen(settings: GameSettings): GameScreenRefs {
     feedback,
     flipBtn,
     endBtn,
+    zenBtn,
   };
 }
 

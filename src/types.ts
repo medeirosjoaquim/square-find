@@ -8,6 +8,7 @@ export type BoardTheme = 'brown' | 'blue' | 'green' | 'gray' | 'purple';
 export type CoordColor = 'auto' | 'white' | 'black' | 'green' | 'orange';
 export type CoordSize = 'small' | 'medium' | 'large';
 export type CoordPosition = 'outside' | 'inside';
+export type TargetPosition = 'header' | 'center';
 
 export interface GameSettings {
   mode: Mode;
@@ -20,6 +21,8 @@ export interface GameSettings {
   coordColor: CoordColor;
   coordSize: CoordSize;
   coordPosition: CoordPosition;
+  /** where the target square text is shown: above the board or centered on it */
+  targetPosition: TargetPosition;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -33,6 +36,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   coordColor: 'auto',
   coordSize: 'medium',
   coordPosition: 'outside',
+  targetPosition: 'header',
 };
 
 export interface GameState {
