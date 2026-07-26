@@ -16,13 +16,21 @@ export function lineKey(line: OpeningLine): string {
   return `${line.eco}:${line.name}`;
 }
 
+interface MoveProgress {
+  ply: number;
+  total: number;
+  errors: number;
+  repDone: number;
+  repTotal: number;
+}
+
 export type OpeningsStatus =
   | { type: 'idle' }
-  | { type: 'user-turn'; san: string; ply: number; total: number; errors: number }
-  | { type: 'opponent-turn'; ply: number; total: number; errors: number }
-  | { type: 'correct'; san: string; ply: number; total: number; errors: number }
-  | { type: 'wrong'; san: string; ply: number; total: number; errors: number }
-  | { type: 'done'; ply: number; total: number; errors: number };
+  | ({ type: 'user-turn'; san: string } & MoveProgress)
+  | ({ type: 'opponent-turn' } & MoveProgress)
+  | ({ type: 'correct'; san: string } & MoveProgress)
+  | ({ type: 'wrong'; san: string } & MoveProgress)
+  | ({ type: 'done' } & MoveProgress);
 
 export interface StartLineRequest {
   line: OpeningLine;

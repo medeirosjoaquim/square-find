@@ -14,7 +14,9 @@ export interface OpeningsSidebarOptions {
   lines: OpeningLine[];
   sr: SrData;
   initialColor: Color;
+  initialDrill: number; // 0 = off, otherwise consecutive correct reps required
   onStartLine: (line: OpeningLine, color: Color) => void;
+  onDrillChange: (reps: number) => void;
 }
 
 /** Sidebar: family search/list, variant picker, play-as toggle, SR summary. */
@@ -49,9 +51,38 @@ export function renderOpeningsSidebar(opts: OpeningsSidebarOptions): OpeningsSid
   playAsBtns.appendChild(blackBtn);
   playAsRow.appendChild(playAsBtns);
 
+  // --- Move drill (spaced repetition of each move) ---
+  let drill = opts.initialDrill;
+  const drillRow = el('div', 'option-group');
+  drillRow.appendChild(el('span', 'option-label', 'Move drill'));
+  const drillBtns = el('div', 'option-buttons');
+  const drillChoices: { reps: number; label: string }[] = [
+    { reps: 0, label: 'Off' },
+    { reps: 2, label: '2×' },
+    { reps: 3, label: '3×' },
+    { reps: 5, label: '5×' },
+  ];
+  const drillBtnEls = new Map<number, HTMLButtonElement>();
+  for (const c of drillChoices) {
+    const btn = el('button', 'option-btn', c.label);
+    btn.type = 'button';
+    btn.title = `Play each move correctly ${c.reps} time${c.reps > 1 ? 's' : ''} in a row before advancing`;
+    btn.addEventListener('click', () => {
+      drill = c.reps;
+      drillBtnEls.forEach((b) => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      opts.onDrillChange(drill);
+    });
+    drillBtnEls.set(c.reps, btn);
+    drillBtns.appendChild(btn);
+  }
+  drillBtnEls.get(drill)?.classList.add('selected');
+  drillRow.appendChild(drillBtns);
+
   const gameSection = el('div', 'settings-section');
   gameSection.appendChild(el('h3', 'section-title', 'Game'));
   gameSection.appendChild(playAsRow);
+  gameSection.appendChild(drillRow);
   sidebar.appendChild(gameSection);
 
   // --- Opening picker ---
@@ -146,6 +177,7 @@ export interface OpeningsScreenRefs {
   boardWrap: HTMLElement;
   boardContainer: HTMLElement;
   feedback: HTMLElement;
+  zenBtn: HTMLButtonElement;
 }
 
 export function renderOpeningsScreen(settings: GameSettings): OpeningsScreenRefs {
@@ -160,18 +192,27 @@ export function renderOpeningsScreen(settings: GameSettings): OpeningsScreenRefs
   header.appendChild(progress);
   root.appendChild(header);
 
+  const boardHost = el('div', 'board-host');
   const boardWrap = el(
     'div',
     `board-wrap size-${settings.boardSize} ${appearanceClassNames(settings)}`,
   );
   const boardContainer = el('div', 'board');
   boardWrap.appendChild(boardContainer);
-  root.appendChild(boardWrap);
+  boardHost.appendChild(boardWrap);
+  root.appendChild(boardHost);
+
+  const controls = el('div', 'game-controls');
+  const zenBtn = el('button', 'secondary-btn', '⛶ Zen');
+  zenBtn.type = 'button';
+  zenBtn.title = 'Fullscreen board (Esc to exit)';
+  controls.appendChild(zenBtn);
+  root.appendChild(controls);
 
   const feedback = el('div', 'feedback-overlay');
   root.appendChild(feedback);
 
-  return { root, statusLine, hint, progress, boardWrap, boardContainer, feedback };
+  return { root, statusLine, hint, progress, boardWrap, boardContainer, feedback, zenBtn };
 }
 
 export function renderOpeningsStatus(refs: OpeningsScreenRefs, s: OpeningsStatus, lineName: string | null): void {
@@ -183,23 +224,29 @@ export function renderOpeningsStatus(refs: OpeningsScreenRefs, s: OpeningsStatus
       refs.hint.textContent = '';
       refs.progress.textContent = '';
       break;
-    case 'user-turn':
+    case 'user-turn': {
+      const rep = s.repTotal > 1 ? ` · rep ${s.repDone + 1}/${s.repTotal}` : '';
       refs.statusLine.textContent = lineName ?? '';
-      refs.hint.textContent = `Your move: ${s.san}`;
+      refs.hint.textContent = `Your move: ${s.san}${rep}`;
       refs.progress.textContent = `${moves}${errors}`;
       break;
+    }
     case 'opponent-turn':
       refs.statusLine.textContent = lineName ?? '';
       refs.hint.textContent = 'Watch…';
       refs.progress.textContent = `${moves}${errors}`;
       break;
-    case 'correct':
-      refs.hint.textContent = `✓ ${s.san}`;
+    case 'correct': {
+      const rep = s.repTotal > 1 && s.repDone > 0 ? ` (${s.repDone}/${s.repTotal})` : '';
+      refs.hint.textContent = `✓ ${s.san}${rep}`;
       break;
-    case 'wrong':
-      refs.hint.textContent = `✗ it was ${s.san} — watch the replay`;
+    }
+    case 'wrong': {
+      const rep = s.repTotal > 1 ? ' · reps reset' : '';
+      refs.hint.textContent = `✗ it was ${s.san}${rep}`;
       refs.progress.textContent = `${moves}${errors}`;
       break;
+    }
     case 'done':
       refs.statusLine.textContent = lineName ?? '';
       refs.hint.textContent =

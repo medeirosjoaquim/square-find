@@ -27,6 +27,10 @@ export class OpeningsTrainer {
   private ply = 0;
   private userColor: Color = 'white';
   private errors = 0;
+  /** Drill mode: how many consecutive correct reps are required per move. */
+  private repetitions = 1;
+  /** Correct reps completed for the current move. */
+  private repDone = 0;
   private acceptingInput = false;
   private timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -40,13 +44,15 @@ export class OpeningsTrainer {
     return this.line;
   }
 
-  startLine(line: OpeningLine, color: Color): void {
+  startLine(line: OpeningLine, color: Color, repetitions = 1): void {
     if (!this.api) return;
     this.stopTimers();
     this.line = line;
     this.uci = line.uci.trim().split(/\s+/);
     this.san = parseSan(line.pgn);
     this.userColor = color;
+    this.repetitions = Math.max(1, repetitions);
+    this.repDone = 0;
     this.ply = 0;
     this.errors = 0;
     this.acceptingInput = false;
@@ -71,12 +77,21 @@ export class OpeningsTrainer {
     this.acceptingInput = false;
     const expected = this.uci[this.ply];
     if (`${orig}${dest}` === expected.slice(0, 4)) {
-      this.api.setShapes([]);
+      this.repDone++;
       this.onStatus({ type: 'correct', san: this.sanFor(this.ply), ...this.progress() });
-      this.ply++;
-      this.timers.push(setTimeout(() => this.advance(), CORRECT_DELAY_MS));
+      if (this.repDone >= this.repetitions) {
+        // drill complete -> advance to the opponent's move
+        this.repDone = 0;
+        this.api.setShapes([]);
+        this.ply++;
+        this.timers.push(setTimeout(() => this.advance(), CORRECT_DELAY_MS));
+      } else {
+        // drill mode: rewind and repeat the same move
+        this.timers.push(setTimeout(() => this.revertToPly(), CORRECT_DELAY_MS));
+      }
     } else {
       this.errors++;
+      this.repDone = 0; // consecutive reps reset on a mistake
       this.onStatus({ type: 'wrong', san: this.sanFor(this.ply), ...this.progress() });
       this.timers.push(setTimeout(() => this.revertToPly(), WRONG_REPLAY_DELAY_MS));
     }
@@ -136,8 +151,14 @@ export class OpeningsTrainer {
     return this.san[ply] ?? this.uci[ply];
   }
 
-  private progress(): { ply: number; total: number; errors: number } {
-    return { ply: this.ply, total: this.uci.length, errors: this.errors };
+  private progress(): { ply: number; total: number; errors: number; repDone: number; repTotal: number } {
+    return {
+      ply: this.ply,
+      total: this.uci.length,
+      errors: this.errors,
+      repDone: this.repDone,
+      repTotal: this.repetitions,
+    };
   }
 
   private stopTimers(): void {
