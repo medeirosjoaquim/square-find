@@ -1,4 +1,5 @@
 import { files, ranks, type Key } from 'chessground/types';
+import type { DrillKind } from './types';
 
 /** Returns a random board square 'a1'..'h8', optionally different from `exclude`. */
 export function randomSquare(exclude?: Key | null): Key {
@@ -9,6 +10,30 @@ export function randomSquare(exclude?: Key | null): Key {
     square = `${file}${rank}` as Key;
   } while (square === exclude);
   return square;
+}
+
+/** Human label for the current target, depending on the drill kind. */
+export function targetLabel(key: Key, kind: DrillKind): string {
+  switch (kind) {
+    case 'square':
+      return key;
+    case 'row':
+      return key[1]; // rank, e.g. "4"
+    case 'col':
+      return key[0]; // file, e.g. "e"
+  }
+}
+
+/** HUD prefix shown before the target value, depending on the drill kind. */
+export function findLabelText(kind: DrillKind): string {
+  switch (kind) {
+    case 'square':
+      return 'Find';
+    case 'row':
+      return 'Find rank';
+    case 'col':
+      return 'Find file';
+  }
 }
 
 /** Formats seconds as mm:ss. */

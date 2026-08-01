@@ -9,14 +9,24 @@ export type CoordColor = 'auto' | 'white' | 'black' | 'green' | 'orange';
 export type CoordSize = 'small' | 'medium' | 'large';
 export type CoordPosition = 'outside' | 'inside';
 export type TargetPosition = 'header' | 'center';
+export type AxisHighlight = 'off' | 'rows' | 'cols' | 'both';
+/** What the user must identify: an exact square, a whole rank, a whole file, or a random mix. */
+export type Drill = 'square' | 'rows' | 'cols' | 'lines';
+/** The kind of the current round's target (resolved per round from `Drill`). */
+export type DrillKind = 'square' | 'row' | 'col';
 
 export interface GameSettings {
   mode: Mode;
   orientation: OrientationSetting;
   boardSize: BoardSize;
   timer: TimerSetting;
+  drill: Drill;
   spacedRepetition: boolean;
+  /** When SR is on, how many correct reviews of a missed square are required to master it. */
+  srRepetitions: number;
   learn: boolean; // learn mode: target square is highlighted
+  /** Highlight the rank/file/both of the current target square as a coordinate guide. */
+  axisHighlight: AxisHighlight;
   theme: BoardTheme;
   coordColor: CoordColor;
   coordSize: CoordSize;
@@ -30,8 +40,11 @@ export const DEFAULT_SETTINGS: GameSettings = {
   orientation: 'white',
   boardSize: 'medium',
   timer: '60',
+  drill: 'square',
   spacedRepetition: false,
+  srRepetitions: 2,
   learn: false,
+  axisHighlight: 'off',
   theme: 'brown',
   coordColor: 'auto',
   coordSize: 'medium',
@@ -40,7 +53,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
 };
 
 export interface GameState {
-  targetSquare: Key | null; // e.g. "e4"
+  targetSquare: Key | null; // e.g. "e4"; for row/col drills, a representative square on the line
+  /** How the current target should be interpreted/displayed (square vs row vs col). */
+  drillKind: DrillKind;
   score: number;
   streak: number;
   bestStreak: number;
@@ -54,6 +69,7 @@ export interface GameState {
 export function initialState(settings: GameSettings): GameState {
   return {
     targetSquare: null,
+    drillKind: 'square',
     score: 0,
     streak: 0,
     bestStreak: 0,

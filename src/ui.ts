@@ -1,10 +1,12 @@
 import { appearanceClassNames } from './board';
 import type {
+  AxisHighlight,
   BoardSize,
   BoardTheme,
   CoordColor,
   CoordPosition,
   CoordSize,
+  Drill,
   GameSettings,
   Mode,
   OrientationSetting,
@@ -24,13 +26,20 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-interface OptionRow<T extends string> {
+/** Snap a repetitions value to one of the offered choices (2/3/5). */
+function clampReps(value: number): number {
+  const choices = [2, 3, 5];
+  const v = Number.isFinite(value) ? Math.floor(value) : 2;
+  return choices.includes(v) ? v : choices.reduce((best, c) => (Math.abs(c - v) < Math.abs(best - v) ? c : best), 2);
+}
+
+interface OptionRow<T extends string | number> {
   row: HTMLElement;
   get: () => T;
 }
 
 /** A label with a row of mutually-exclusive option buttons below it. */
-function optionRow<T extends string>(
+function optionRow<T extends string | number>(
   label: string,
   options: { id: T; label: string }[],
   initial: T,
@@ -51,7 +60,7 @@ function optionRow<T extends string>(
     buttons.set(opt.id, btn);
     btnRow.appendChild(btn);
   }
-  buttons.get(initial)!.classList.add('selected');
+  buttons.get(initial)?.classList.add('selected');
   row.appendChild(btnRow);
   return {
     row,
@@ -90,6 +99,17 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
     d.mode,
     changed,
   );
+  const drill = optionRow<Drill>(
+    'Drill',
+    [
+      { id: 'square', label: 'Square' },
+      { id: 'rows', label: 'Rows' },
+      { id: 'cols', label: 'Cols' },
+      { id: 'lines', label: 'Rows & cols' },
+    ],
+    d.drill,
+    changed,
+  );
   const learn = optionRow<'on' | 'off'>(
     'Learn mode',
     [
@@ -108,6 +128,23 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
     d.spacedRepetition ? 'on' : 'off',
     changed,
   );
+  // Repetitions selector: only relevant (and visible) when SR is on.
+  const srReps = optionRow<number>(
+    'Repetitions',
+    [
+      { id: 2, label: '2×' },
+      { id: 3, label: '3×' },
+      { id: 5, label: '5×' },
+    ],
+    clampReps(d.srRepetitions),
+    changed,
+  );
+  const syncSrDeps = () => {
+    srReps.row.style.display = sr.get() === 'on' ? '' : 'none';
+  };
+  // The optionRow click handler already calls `changed`; also sync visibility.
+  sr.row.addEventListener('click', () => syncSrDeps());
+  syncSrDeps();
   const timer = optionRow<TimerSetting>(
     'Timer',
     [
@@ -126,6 +163,17 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
       { id: 'center', label: 'Center of board' },
     ],
     d.targetPosition,
+    changed,
+  );
+  const axis = optionRow<AxisHighlight>(
+    'Highlight axes',
+    [
+      { id: 'off', label: 'Off' },
+      { id: 'rows', label: 'Rows' },
+      { id: 'cols', label: 'Cols' },
+      { id: 'both', label: 'Both' },
+    ],
+    d.axisHighlight,
     changed,
   );
   const orientation = optionRow<OrientationSetting>(
@@ -195,8 +243,11 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
   function collect(): GameSettings {
     return {
       mode: board.get(),
+      drill: drill.get(),
       learn: learn.get() === 'on',
       spacedRepetition: sr.get() === 'on',
+      srRepetitions: srReps.get(),
+      axisHighlight: axis.get(),
       timer: timer.get(),
       targetPosition: targetPos.get(),
       orientation: orientation.get(),
@@ -208,7 +259,9 @@ export function renderStartScreen(opts: StartScreenOptions): HTMLElement {
     };
   }
 
-  sidebar.appendChild(section('Game', [board.row, learn.row, sr.row, timer.row, targetPos.row]));
+  sidebar.appendChild(
+    section('Game', [board.row, drill.row, learn.row, sr.row, srReps.row, timer.row, targetPos.row, axis.row]),
+  );
   sidebar.appendChild(section('Board', [orientation.row, size.row, theme.row]));
   sidebar.appendChild(section('Coordinates', [coordPos.row, coordColor.row, coordSize.row]));
 
@@ -224,6 +277,7 @@ export interface GameScreenRefs {
   root: HTMLElement;
   target: HTMLElement;
   targetOverlay: HTMLElement;
+  findLabel: HTMLElement;
   score: HTMLElement;
   streak: HTMLElement;
   timer: HTMLElement;
@@ -245,7 +299,8 @@ export function renderGameScreen(settings: GameSettings): GameScreenRefs {
   // Single compact HUD bar: "Find: <square>" on the left, live stats on the right.
   const bar = el('div', 'game-bar');
   const find = el('div', 'game-find');
-  find.appendChild(el('span', 'find-label', 'Find'));
+  const findLabel = el('span', 'find-label', 'Find');
+  find.appendChild(findLabel);
   const target = el('span', 'target-square', '—');
   find.appendChild(target);
   bar.appendChild(find);
@@ -290,6 +345,7 @@ export function renderGameScreen(settings: GameSettings): GameScreenRefs {
     root,
     target,
     targetOverlay,
+    findLabel,
     score,
     streak,
     timer,

@@ -543,6 +543,13 @@ body {
   background-color: #ece1f4;
 }
 
+/* Axis-highlight tint for the target square's rank/file. Sits on the square
+   overlay layer (same as last-move/selected), so it composes with the
+   drawable shapes used for feedback and learn-mode. */
+cg-board square.axis-hl {
+  background-color: rgba(50, 145, 255, 0.32);
+}
+
 /* ---------- Coordinate design ----------
    Outside: labels live in the dark frame around the board -> always
    light, bold, readable. Inside: stronger on-square alternation. */

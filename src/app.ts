@@ -29,7 +29,7 @@ import {
   renderStartScreen,
   type GameScreenRefs,
 } from './ui';
-import { calculateAccuracy, formatTime } from './utils';
+import { calculateAccuracy, findLabelText, formatTime, targetLabel } from './utils';
 
 type View = 'coords' | 'openings';
 
@@ -206,8 +206,10 @@ export function initApp(root: HTMLElement): void {
   }
 
   function updateStats(refs: GameScreenRefs, state: Readonly<GameState>): void {
-    refs.target.textContent = state.targetSquare ?? '—';
-    refs.targetOverlay.textContent = state.targetSquare ?? '';
+    const label = state.targetSquare ? targetLabel(state.targetSquare, state.drillKind) : '—';
+    refs.findLabel.textContent = findLabelText(state.drillKind);
+    refs.target.textContent = label;
+    refs.targetOverlay.textContent = state.targetSquare ? label : '';
     refs.score.textContent = String(state.score);
     refs.streak.textContent = String(state.streak);
     refs.timer.textContent =
